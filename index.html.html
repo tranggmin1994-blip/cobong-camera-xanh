@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Cỏ Bống Camera</title>
+
+<style>
+    body {
+        margin: 0;
+        font-family: "Comic Sans MS", Arial;
+        background: linear-gradient(to bottom, #a5d6a7, #e8f5e9);
+        text-align: center;
+    }
+
+    h1 {
+        color: #1b5e20;
+        margin-top: 10px;
+    }
+
+    button {
+        padding: 12px 25px;
+        font-size: 20px;
+        background: #43a047;
+        color: white;
+        border: none;
+        border-radius: 15px;
+        cursor: pointer;
+        margin: 10px;
+    }
+
+    #main {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 30px;
+        margin-top: 20px;
+    }
+
+    /* Camera */
+    #webcam-container canvas {
+        border-radius: 20px;
+        border: 6px solid #2e7d32;
+        box-shadow: 0 0 20px rgba(0,0,0,0.3);
+    }
+
+    /* Nhân vật */
+    #character {
+        width: 200px;
+    }
+
+    /* Bong bóng nói */
+    #speech {
+        font-size: 26px;
+        font-weight: bold;
+        background: white;
+        padding: 15px;
+        border-radius: 20px;
+        margin: 15px auto;
+        width: 60%;
+        box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+    }
+
+    /* Nhãn */
+    #label-container {
+        font-size: 18px;
+        margin-top: 10px;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>🌿 Cỏ Bống giúp bạn ăn ngoan 🌿</h1>
+<button onclick="init()">▶️ Bắt đầu</button>
+
+<div id="speech">👉 Nhấn "Bắt đầu" để chơi nhé!</div>
+
+<div id="main">
+    <img id="character" src="https://i.imgur.com/8QfQYQG.png">
+    <div id="webcam-container"></div>
+</div>
+
+<div id="label-container"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<script>
+const URL = "https://teachablemachine.withgoogle.com/models/XDPl4iLhN/";
+
+let model, webcam, labelContainer, maxPredictions;
+
+// 🔊 Âm thanh
+const amThanhKhen = new Audio('khen.mp3');
+const amThanhNhacNho = new Audio('nhacnho.mp3');
+
+let dangPhatAmThanh = false;
+
+// 🚀 Khởi động
+async function init() {
+    const modelURL = URL + "model.json";
+    const metadataURL = URL + "metadata.json";
+
+    model = await tmImage.load(modelURL, metadataURL);
+    maxPredictions = model.getTotalClasses();
+
+    webcam = new tmImage.Webcam(320, 320, true);
+    await webcam.setup();
+    await webcam.play();
+    window.requestAnimationFrame(loop);
+
+    document.getElementById("webcam-container").innerHTML = "";
+    document.getElementById("webcam-container").appendChild(webcam.canvas);
+
+    labelContainer = document.getElementById("label-container");
+    labelContainer.innerHTML = "";
+
+    for (let i = 0; i < maxPredictions; i++) {
+        labelContainer.appendChild(document.createElement("div"));
+    }
+
+    noi("📸 Đang bật camera...");
+}
+
+// 🔁 Loop
+async function loop() {
+    webcam.update();
+    await predict();
+    window.requestAnimationFrame(loop);
+}
+
+// 💬 Hiển thị lời nói
+function noi(text) {
+    document.getElementById("speech").innerText = text;
+}
+
+// 🔊 Phát âm thanh + chữ
+function phat(audio, text) {
+    dangPhatAmThanh = true;
+
+    noi(text);
+
+    audio.currentTime = 0;
+    audio.play();
+
+    setTimeout(() => {
+        dangPhatAmThanh = false;
+    }, 3000);
+}
+
+// 🔍 Nhận diện
+async function predict() {
+    const prediction = await model.predict(webcam.canvas);
+
+    const het = prediction[0].probability;
+    const chua = prediction[1].probability;
+
+    if (!dangPhatAmThanh) {
+        if (het > 0.9) {
+            phat(amThanhKhen, "🎉 Giỏi quá! Bạn ăn hết rồi!");
+        } 
+        else if (chua > 0.9) {
+            phat(amThanhNhacNho, "🍚 Cố gắng ăn thêm nhé!");
+        }
+    }
+
+    for (let i = 0; i < maxPredictions; i++) {
+        const text = prediction[i].className + ": " + prediction[i].probability.toFixed(2);
+        labelContainer.childNodes[i].innerHTML = text;
+    }
+}
+</script>
+
+</body>
+</html>
